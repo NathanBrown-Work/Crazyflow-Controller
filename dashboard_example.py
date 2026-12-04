@@ -1,12 +1,21 @@
 import os
 
+from matplotlib.backend_bases import CloseEvent
+#-------------------------------------------------------------------------
+# Enables SciPy's Python Array API Support
+# Note from Crazyflow Documentation:
+# - Environment Variable MUST be set before importing SciPy, as
+# - once SciPy has been imported, setting the variable afterward won't
+# - enable functionality
 os.environ["SCIPY_ARRAY_API"] = "1"
+#-------------------------------------------------------------------------
+# Informs JAX to not reserve large GPU memory allocation upfront as a
+# precaution to running this program alongside other GPU intensive
+# applications
 os.environ["XLA_PYTHON_CLIENT_PREALLOCATE"] = "false"
-
-import sys 
-import numpy as np  
-from scipy.spatial.transform import Rotation as Rot  
-
+#-------------------------------------------------------------------------
+# PySide6 is the official Python binding for Qt 6, used to develop
+# this control panel's interactive GUI elements
 from PySide6.QtWidgets import (
     QApplication,  
     QDoubleSpinBox,  
@@ -18,13 +27,32 @@ from PySide6.QtWidgets import (
     QVBoxLayout,  
     QWidget,
 )
-from PySide6.QtCore import QTimer  
-
-from crazyflow.sim import Sim  
-from crazyflow.control import Control  
-
+from PySide6.QtCore import QTimer
+from PySide6.QtGui import QCloseEvent
+#-------------------------------------------------------------------------
+import sys  # Enables interaction with Python interpreter and runtime
+import numpy as np  # Enables use of NumPy arrays
+from scipy.spatial.transform import Rotation as Rot # Enables representing calculations
+                                                    # in 3D space
+from crazyflow.sim import Sim   # Enables Crazyflow's Simulation Environment
+from crazyflow.control import Control  # Enables Crazyflow's Control Configuration
+#-------------------------------------------------------------------------
 class DroneDashboard(QWidget):  
-    def __init__(self):  
+    """DroneDashboard.
+
+    Creates and manages the graphical control panel for the
+    Crazyflow drone simulation.
+
+    Provides interactive flight controls, simulation updates,
+    and live telemetry displaying the drone's position and velocity.
+    """
+    def __init__(self) -> None:
+        """Initializes the DroneDashboard instance.
+
+        Sets up the Qt window, initializes the Crazyflow simulation
+        and drone, creates the desired-state command array, builds
+        the graphical interface, and starts the simulation timer.
+        """
         super().__init__()
 
         self.setWindowTitle("Crazyflow Control Panel")
@@ -53,7 +81,12 @@ class DroneDashboard(QWidget):
         self.timer.timeout.connect(self.update_simulation)
         self.timer.start(10)    #100 Hz
 
-    def create_interface(self):
+    def create_interface(self) -> None:
+        """Constructs the graphical user interface for the drone dashboard.
+
+        Creates and organizes flight controls, command buttons,
+        telemetry displays, and applies the dashboard's visual styling.
+        """
         main_layout = QVBoxLayout()
 
         title = QLabel("CRAZYFLOW DRONE CONTROL")
@@ -145,7 +178,17 @@ class DroneDashboard(QWidget):
                 }
             """)
 
-    def create_spinbox(self, min, max, value):
+    def create_spinbox(self, min:float, max:float, value:float) -> QDoubleSpinBox:
+        """Creates and configures a numerical input widget.
+
+        Args:
+            min (float): Minimum permitted value.
+            max (float): Maximum permitted value.
+            value (float): Initial value displayed in the widget.
+
+        Returns:
+            QDoubleSpinBox: Configured numerical input widget.
+        """
         box = QDoubleSpinBox()
         box.setRange(min, max)
         box.setSingleStep(0.05)
@@ -153,7 +196,13 @@ class DroneDashboard(QWidget):
         box.setValue(value)
         return box
 
-    def update_simulation(self):
+    def update_simulation(self) -> None:
+        """Updates the Crazyflow simulation using the desired drone state.
+
+        Reads the user's position and yaw inputs, sends the desired
+        state to Crazyflow, advances the simulation, and updates
+        the live telemetry displays.
+        """
         # Read desired position
         x = self.x_input.value()
         y = self.y_input.value()
@@ -200,7 +249,12 @@ class DroneDashboard(QWidget):
             )
         )
 
-    def closeEvent(self, event):
+    def closeEvent(self, event:QCloseEvent) -> None:
+        """Handles the dashboard window closing event.
+
+        Stops the simulation update timer, closes the Crazyflow
+        simulation, and accepts the window closing event.
+        """
         self.timer.stop()
         self.sim.close()
         event.accept()
