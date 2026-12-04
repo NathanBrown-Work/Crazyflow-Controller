@@ -1,6 +1,4 @@
 import os
-
-from matplotlib.backend_bases import CloseEvent
 #-------------------------------------------------------------------------
 # Enables SciPy's Python Array API Support
 # Note from Crazyflow Documentation:
