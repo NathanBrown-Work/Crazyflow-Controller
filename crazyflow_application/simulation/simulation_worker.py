@@ -81,6 +81,8 @@ class SimulationWorker(QObject):
         self.yaw = 0.0
 
         self.timer = None
+        self.viewer_monitor_timer = None
+
         self.finished_emitted = False
 
     # Simulation Initialization
@@ -112,7 +114,13 @@ class SimulationWorker(QObject):
             # Create the timer inside the worker thread.
             self.timer = QTimer(self)
             self.timer.timeout.connect(self.update_simulation)
-            self.timer.start(10)  # 100 Hz update interval
+            self.timer.start(10) # 100 Hz update interval
+
+            # Create a separate timer to monitor the GLFW viewer (Sim Window)
+            # This timer remains active even when the simulation is paused
+            self.viewer_monitor_timer = QTimer(self)
+            self.viewer_monitor_timer.timeout.connect(self.check_viewer_status)
+            self.viewer_monitor_timer.start(100) # 10 Hz monitoring interval
 
             self.running = True
 
@@ -222,6 +230,31 @@ class SimulationWorker(QObject):
                 f"Simulation update failed: {error}"
             )
 
+    @Slot()
+    def check_viewer_status(self) -> None:
+        """Monitor the GLFW viewer (Sim Window) independently of simulation updates."""
+        if self.sim is None or self.viewer_window is None:
+            return
+
+        if self.finished_emitted:
+            return
+
+        try:
+            # While paused, sim.render() is no longer called.
+            # Therefore, GLFW events must be processed separately
+            if not self.running:
+                glfw.poll_events()
+
+
+            # Detect whether the user requested to close the viewer.
+            if glfw.window_should_close(self.viewer_window):
+                self.shutdown()
+
+        except Exception as error:
+            self.handle_error(
+                f"Viewer monitoring failed: {error}"
+            )
+
     # --------------------------------------------------------------
     # Simulation Lifecycle
     # --------------------------------------------------------------
@@ -299,6 +332,16 @@ class SimulationWorker(QObject):
 
             finally:
                 self.timer = None
+
+        if self.viewer_monitor_timer is not None:
+            try:
+                self.viewer_monitor_timer.stop()
+            except Exception as error:
+                self.error_occured.emit(
+                    f"Viewer monitor cleanup failed: {error}"
+                )
+            finally:
+                self.viewer_monitor_time = None
 
         # Attempt to close the Crazyflow simulation independently.
         if self.sim is not None:
